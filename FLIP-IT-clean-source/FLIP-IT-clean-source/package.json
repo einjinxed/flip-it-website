@@ -1,0 +1,13 @@
+{
+  "name": "flip-it-marketplace",
+  "version": "1.0.0",
+  "private": true,
+  "description": "FLIP IT pre-owned and refurbished goods marketplace with customer storefront and administrator console.",
+  "type": "module",
+  "engines": { "node": ">=22.13.0" },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/server.js",
+    "dev": "node --watch --env-file-if-exists=.env src/server.js",
+    "test": "node --test"
+  }
+}

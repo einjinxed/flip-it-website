@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 900" role="img" aria-label="FLIP IT product photograph placeholder">
+  <rect width="800" height="900" fill="#eef1ef"/>
+  <path d="M0 630 800 500v400H0Z" fill="#e1e8e8"/>
+  <g fill="none" stroke="#9bb4c1" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M300 335h200l45 260H255l45-260Z"/>
+    <path d="M350 335c0-42 22-72 50-72s50 30 50 72"/>
+    <path d="M340 410h120M330 465h140"/>
+  </g>
+  <text x="400" y="700" fill="#244d6d" font-family="Arial,sans-serif" font-size="35" font-weight="700" letter-spacing="9" text-anchor="middle">FLIP IT</text>
+  <text x="400" y="748" fill="#718895" font-family="Arial,sans-serif" font-size="17" letter-spacing="4" text-anchor="middle">GOOD THINGS, AGAIN</text>
+</svg>
