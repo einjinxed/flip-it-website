@@ -1,5 +1,5 @@
 import http from 'node:http';
-import { readFile, writeFile, mkdir, stat } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, stat, unlink } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { extname, join, resolve, normalize, relative, isAbsolute } from 'node:path';
 import { randomBytes } from 'node:crypto';
@@ -422,14 +422,36 @@ async function serveApi(req, res, url) {
       if(status==='available')quantity=1;
       if(['sold','reserved','archived','unavailable','draft'].includes(status))quantity=0;
       const slug=title===old.title?old.slug:uniqueProductSlug(title,id);
+      // Save a replacement image first, then atomically replace the product's image
+      // records. Previously, the new image was merely appended with the same sort
+      // order, so the older image (lower ID) remained the primary image forever.
+      const replacementImagePath=body.imageDataUrl?await saveImage(body.imageDataUrl,'Product photo'):'';
+      const previousImages=replacementImagePath?db.prepare('SELECT image_path FROM product_images WHERE product_id=?').all(id):[];
       try{
+        db.exec('BEGIN IMMEDIATE');
         db.prepare(`UPDATE products SET sku=?,title=?,slug=?,category_id=?,description=?,condition_grade_id=?,price_cents=?,status=?,quantity=?,refurbishment_notes=?,updated_at=CURRENT_TIMESTAMP WHERE id=?`)
           .run(sku,title,slug,categoryId,description,gradeId,price,status,quantity,text(body.refurbishmentNotes ?? old.refurbishment_notes,1500),id);
+        if(replacementImagePath){
+          db.prepare('DELETE FROM product_images WHERE product_id=?').run(id);
+          db.prepare('INSERT INTO product_images (product_id,image_path,alt_text,sort_order) VALUES (?,?,?,0)').run(id,replacementImagePath,title);
+        }
+        db.exec('COMMIT');
       }catch(error){
+        try{db.exec('ROLLBACK');}catch{}
+        if(replacementImagePath){
+          const filename=replacementImagePath.slice('/uploads/'.length);
+          if(/^[a-f0-9]{32}\.(jpg|png|webp)$/.test(filename))await unlink(join(UPLOADS,filename)).catch(()=>{});
+        }
         if(String(error.message).includes('UNIQUE'))return fail(res,409,'That SKU is already assigned to another product. Choose a different SKU.','DUPLICATE_PRODUCT');
         throw error;
       }
-      if(body.imageDataUrl){const imagePath=await saveImage(body.imageDataUrl,'Product photo');db.prepare('INSERT INTO product_images (product_id,image_path,alt_text,sort_order) VALUES (?,?,?,0)').run(id,imagePath,title);}
+      if(replacementImagePath){
+        for(const previous of previousImages){
+          if(typeof previous.image_path!=='string'||!previous.image_path.startsWith('/uploads/'))continue;
+          const filename=previous.image_path.slice('/uploads/'.length);
+          if(/^[a-f0-9]{32}\.(jpg|png|webp)$/.test(filename))await unlink(join(UPLOADS,filename)).catch(()=>{});
+        }
+      }
       logActivity(a.user.id,'product.updated','product',id,`Updated ${sku}`,ip);
       return ok(res,{product:publicProduct(getProduct(id))});
     }
